@@ -62,6 +62,14 @@ def stein16ZConj (u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ : ℂ) : ℂ :=
      u₂⁻¹ * d₂ / ((u₂⁻¹ - u₀⁻¹) * (u₂⁻¹ - u₁⁻¹) * (u₂⁻¹ - u₃⁻¹)) +
      u₃⁻¹ * d₃ / ((u₃⁻¹ - u₀⁻¹) * (u₃⁻¹ - u₁⁻¹) * (u₃⁻¹ - u₂⁻¹)))
 
+private lemma inv_sub_inv_eq {a b : ℂ} (ha : a ≠ 0) (hb : b ≠ 0) :
+    a⁻¹ - b⁻¹ = (b - a) / (a * b) := by
+  field_simp
+
+private lemma div_neg_cube (a b c d x : ℂ) :
+    x / ((-a - -b) * (-a - -c) * (-a - -d)) = -(x / ((a - b) * (a - c) * (a - d))) := by
+  rw [show (-a - -b) * (-a - -c) * (-a - -d) = -((a - b) * (a - c) * (a - d)) by ring, div_neg]
+
 section Invariance
 
 theorem triPt_neg_all (u₁ u₂ u₃ d₁ d₂ d₃ : ℂ) :
@@ -73,12 +81,14 @@ theorem stein16O_neg_all (u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ : ℂ) :
     stein16O (-u₀) (-u₁) (-u₂) (-u₃) (-d₀) (-d₁) (-d₂) (-d₃) =
       stein16O u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
   unfold stein16O
+  simp_rw [div_neg_cube]
   ring
 
 theorem stein16Z_neg_all (u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ : ℂ) :
     stein16Z (-u₀) (-u₁) (-u₂) (-u₃) (-d₀) (-d₁) (-d₂) (-d₃) =
-      stein16Z u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
+      -stein16Z u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
   unfold stein16Z
+  simp_rw [div_neg_cube]
   ring
 
 end Invariance
@@ -91,19 +101,15 @@ theorem triPt_signedDist₁ (hu₁ : u₁ ≠ 0) (hu₂ : u₂ ≠ 0) (hu₃ : u
     (h12 : u₁ - u₂ ≠ 0) (h13 : u₁ - u₃ ≠ 0) (h23 : u₂ - u₃ ≠ 0) :
     (u₁⁻¹ * triPt u₁ u₂ u₃ d₁ d₂ d₃ - u₁ * triPtConj u₁ u₂ u₃ d₁ d₂ d₃) / (2 * I) - d₁ =
       triRad u₁ u₂ u₃ d₁ d₂ d₃ := by
-  have h12' : u₁⁻¹ - u₂⁻¹ ≠ 0 := fun h => h12 (by
-    have := mul_eq_zero_of_left h (u₁ * u₂)
-    field_simp at this
-    linear_combination -this)
-  have h13' : u₁⁻¹ - u₃⁻¹ ≠ 0 := fun h => h13 (by
-    have := mul_eq_zero_of_left h (u₁ * u₃)
-    field_simp at this
-    linear_combination -this)
-  have h23' : u₂⁻¹ - u₃⁻¹ ≠ 0 := fun h => h23 (by
-    have := mul_eq_zero_of_left h (u₂ * u₃)
-    field_simp at this
-    linear_combination -this)
+  have hI : (I : ℂ) ≠ 0 := Complex.I_ne_zero
   unfold triPt triPtConj triRad
+  rw [inv_sub_inv_eq hu₁ hu₂, inv_sub_inv_eq hu₁ hu₃,
+      inv_sub_inv_eq hu₂ hu₁, inv_sub_inv_eq hu₂ hu₃,
+      inv_sub_inv_eq hu₃ hu₁, inv_sub_inv_eq hu₃ hu₂]
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r21, r31, r32]
   field_simp
   ring
 
@@ -111,19 +117,15 @@ theorem triPt_signedDist₂ (hu₁ : u₁ ≠ 0) (hu₂ : u₂ ≠ 0) (hu₃ : u
     (h12 : u₁ - u₂ ≠ 0) (h13 : u₁ - u₃ ≠ 0) (h23 : u₂ - u₃ ≠ 0) :
     (u₂⁻¹ * triPt u₁ u₂ u₃ d₁ d₂ d₃ - u₂ * triPtConj u₁ u₂ u₃ d₁ d₂ d₃) / (2 * I) - d₂ =
       triRad u₁ u₂ u₃ d₁ d₂ d₃ := by
-  have h12' : u₁⁻¹ - u₂⁻¹ ≠ 0 := fun h => h12 (by
-    have := mul_eq_zero_of_left h (u₁ * u₂)
-    field_simp at this
-    linear_combination -this)
-  have h13' : u₁⁻¹ - u₃⁻¹ ≠ 0 := fun h => h13 (by
-    have := mul_eq_zero_of_left h (u₁ * u₃)
-    field_simp at this
-    linear_combination -this)
-  have h23' : u₂⁻¹ - u₃⁻¹ ≠ 0 := fun h => h23 (by
-    have := mul_eq_zero_of_left h (u₂ * u₃)
-    field_simp at this
-    linear_combination -this)
+  have hI : (I : ℂ) ≠ 0 := Complex.I_ne_zero
   unfold triPt triPtConj triRad
+  rw [inv_sub_inv_eq hu₁ hu₂, inv_sub_inv_eq hu₁ hu₃,
+      inv_sub_inv_eq hu₂ hu₁, inv_sub_inv_eq hu₂ hu₃,
+      inv_sub_inv_eq hu₃ hu₁, inv_sub_inv_eq hu₃ hu₂]
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r21, r31, r32]
   field_simp
   ring
 
@@ -131,19 +133,15 @@ theorem triPt_signedDist₃ (hu₁ : u₁ ≠ 0) (hu₂ : u₂ ≠ 0) (hu₃ : u
     (h12 : u₁ - u₂ ≠ 0) (h13 : u₁ - u₃ ≠ 0) (h23 : u₂ - u₃ ≠ 0) :
     (u₃⁻¹ * triPt u₁ u₂ u₃ d₁ d₂ d₃ - u₃ * triPtConj u₁ u₂ u₃ d₁ d₂ d₃) / (2 * I) - d₃ =
       triRad u₁ u₂ u₃ d₁ d₂ d₃ := by
-  have h12' : u₁⁻¹ - u₂⁻¹ ≠ 0 := fun h => h12 (by
-    have := mul_eq_zero_of_left h (u₁ * u₂)
-    field_simp at this
-    linear_combination -this)
-  have h13' : u₁⁻¹ - u₃⁻¹ ≠ 0 := fun h => h13 (by
-    have := mul_eq_zero_of_left h (u₁ * u₃)
-    field_simp at this
-    linear_combination -this)
-  have h23' : u₂⁻¹ - u₃⁻¹ ≠ 0 := fun h => h23 (by
-    have := mul_eq_zero_of_left h (u₂ * u₃)
-    field_simp at this
-    linear_combination -this)
+  have hI : (I : ℂ) ≠ 0 := Complex.I_ne_zero
   unfold triPt triPtConj triRad
+  rw [inv_sub_inv_eq hu₁ hu₂, inv_sub_inv_eq hu₁ hu₃,
+      inv_sub_inv_eq hu₂ hu₁, inv_sub_inv_eq hu₂ hu₃,
+      inv_sub_inv_eq hu₃ hu₁, inv_sub_inv_eq hu₃ hu₂]
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r21, r31, r32]
   field_simp
   ring
 
@@ -159,6 +157,13 @@ theorem triPt_omit0_sub_O (hu₀ : u₀ ≠ 0)
     triPt u₁ u₂ u₃ d₁ d₂ d₃ - stein16O u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ =
       u₀⁻¹ * stein16Z u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
   unfold triPt stein16O stein16Z
+  have r10 : u₁ - u₀ = -(u₀ - u₁) := by ring
+  have r20 : u₂ - u₀ = -(u₀ - u₂) := by ring
+  have r30 : u₃ - u₀ = -(u₀ - u₃) := by ring
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r10, r20, r30, r21, r31, r32]
   field_simp
   ring
 
@@ -168,6 +173,13 @@ theorem triPt_omit1_sub_O (hu₁ : u₁ ≠ 0)
     triPt u₀ u₂ u₃ d₀ d₂ d₃ - stein16O u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ =
       u₁⁻¹ * stein16Z u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
   unfold triPt stein16O stein16Z
+  have r10 : u₁ - u₀ = -(u₀ - u₁) := by ring
+  have r20 : u₂ - u₀ = -(u₀ - u₂) := by ring
+  have r30 : u₃ - u₀ = -(u₀ - u₃) := by ring
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r10, r20, r30, r21, r31, r32]
   field_simp
   ring
 
@@ -177,6 +189,13 @@ theorem triPt_omit2_sub_O (hu₂ : u₂ ≠ 0)
     triPt u₀ u₁ u₃ d₀ d₁ d₃ - stein16O u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ =
       u₂⁻¹ * stein16Z u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
   unfold triPt stein16O stein16Z
+  have r10 : u₁ - u₀ = -(u₀ - u₁) := by ring
+  have r20 : u₂ - u₀ = -(u₀ - u₂) := by ring
+  have r30 : u₃ - u₀ = -(u₀ - u₃) := by ring
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r10, r20, r30, r21, r31, r32]
   field_simp
   ring
 
@@ -186,6 +205,13 @@ theorem triPt_omit3_sub_O (hu₃ : u₃ ≠ 0)
     triPt u₀ u₁ u₂ d₀ d₁ d₂ - stein16O u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ =
       u₃⁻¹ * stein16Z u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
   unfold triPt stein16O stein16Z
+  have r10 : u₁ - u₀ = -(u₀ - u₁) := by ring
+  have r20 : u₂ - u₀ = -(u₀ - u₂) := by ring
+  have r30 : u₃ - u₀ = -(u₀ - u₃) := by ring
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r10, r20, r30, r21, r31, r32]
   field_simp
   ring
 
@@ -194,19 +220,18 @@ theorem stein16ZConj_eq (hu₀ : u₀ ≠ 0) (hu₁ : u₁ ≠ 0) (hu₂ : u₂ 
     (h12 : u₁ - u₂ ≠ 0) (h13 : u₁ - u₃ ≠ 0) (h23 : u₂ - u₃ ≠ 0) :
     stein16ZConj u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ =
       (u₀ * u₁ * u₂ * u₃)⁻¹ * stein16Z u₀ u₁ u₂ u₃ d₀ d₁ d₂ d₃ := by
-  have h01' : u₀⁻¹ - u₁⁻¹ ≠ 0 := fun h => h01 (by
-    have := mul_eq_zero_of_left h (u₀ * u₁); field_simp at this; linear_combination -this)
-  have h02' : u₀⁻¹ - u₂⁻¹ ≠ 0 := fun h => h02 (by
-    have := mul_eq_zero_of_left h (u₀ * u₂); field_simp at this; linear_combination -this)
-  have h03' : u₀⁻¹ - u₃⁻¹ ≠ 0 := fun h => h03 (by
-    have := mul_eq_zero_of_left h (u₀ * u₃); field_simp at this; linear_combination -this)
-  have h12' : u₁⁻¹ - u₂⁻¹ ≠ 0 := fun h => h12 (by
-    have := mul_eq_zero_of_left h (u₁ * u₂); field_simp at this; linear_combination -this)
-  have h13' : u₁⁻¹ - u₃⁻¹ ≠ 0 := fun h => h13 (by
-    have := mul_eq_zero_of_left h (u₁ * u₃); field_simp at this; linear_combination -this)
-  have h23' : u₂⁻¹ - u₃⁻¹ ≠ 0 := fun h => h23 (by
-    have := mul_eq_zero_of_left h (u₂ * u₃); field_simp at this; linear_combination -this)
   unfold stein16ZConj stein16Z
+  rw [inv_sub_inv_eq hu₀ hu₁, inv_sub_inv_eq hu₀ hu₂, inv_sub_inv_eq hu₀ hu₃,
+      inv_sub_inv_eq hu₁ hu₀, inv_sub_inv_eq hu₁ hu₂, inv_sub_inv_eq hu₁ hu₃,
+      inv_sub_inv_eq hu₂ hu₀, inv_sub_inv_eq hu₂ hu₁, inv_sub_inv_eq hu₂ hu₃,
+      inv_sub_inv_eq hu₃ hu₀, inv_sub_inv_eq hu₃ hu₁, inv_sub_inv_eq hu₃ hu₂]
+  have r10 : u₁ - u₀ = -(u₀ - u₁) := by ring
+  have r20 : u₂ - u₀ = -(u₀ - u₂) := by ring
+  have r30 : u₃ - u₀ = -(u₀ - u₃) := by ring
+  have r21 : u₂ - u₁ = -(u₁ - u₂) := by ring
+  have r31 : u₃ - u₁ = -(u₁ - u₃) := by ring
+  have r32 : u₃ - u₂ = -(u₂ - u₃) := by ring
+  simp only [r10, r20, r30, r21, r31, r32]
   field_simp
   ring
 

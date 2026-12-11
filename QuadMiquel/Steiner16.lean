@@ -54,12 +54,13 @@ def signedDist (Q : UnitQuad) (i : Fin 4) (z : ℂ) : ℝ := cr (Q.dir i) z - Q.
 theorem dir_ne_zero (Q : UnitQuad) (i : Fin 4) : Q.dir i ≠ 0 := by
   intro h
   have hu := Q.unit i
-  rw [dir, h, zero_mul] at hu
+  rw [dir] at h
+  rw [h, zero_mul] at hu
   exact zero_ne_one hu
 
 theorem conj_dir (Q : UnitQuad) (i : Fin 4) : conj (Q.dir i) = (Q.dir i)⁻¹ := by
   have hu := Q.unit i
-  exact (eq_inv_of_mul_eq_one_right (by simpa [dir, mul_comm] using hu)).symm
+  exact eq_inv_of_mul_eq_one_right (by simpa [dir, mul_comm] using hu)
 
 theorem mem_carrier_iff (Q : UnitQuad) (i : Fin 4) (z : ℂ) :
     z ∈ (Q.L i).carrier ↔ Q.signedDist i z = 0 := by
@@ -67,9 +68,9 @@ theorem mem_carrier_iff (Q : UnitQuad) (i : Fin 4) (z : ℂ) :
 
 /-- The algebraic signed-distance expression `(u⁻¹ * z - u * conj z) / (2 * I)` equals `cr u z`
 when `u * conj u = 1`. -/
-theorem cr_eq_alg {u z : ℂ} (hu : u * conj u = 1) (h0 : u ≠ 0) :
+theorem cr_eq_alg {u z : ℂ} (hu : u * conj u = 1) (_h0 : u ≠ 0) :
     (u⁻¹ * z - u * conj z) / (2 * I) = (cr u z : ℂ) := by
-  have hconj : conj u = u⁻¹ := (eq_inv_of_mul_eq_one_right (by simpa [mul_comm] using hu)).symm
+  have hconj : conj u = u⁻¹ := eq_inv_of_mul_eq_one_right (by simpa [mul_comm] using hu)
   rw [← hconj]
   have hcr : cr u z = (conj u * z).im := rfl
   rw [hcr]
@@ -77,6 +78,7 @@ theorem cr_eq_alg {u z : ℂ} (hu : u * conj u = 1) (h0 : u ≠ 0) :
   rw [hcc, Complex.sub_conj]
   have hI : (2 * I : ℂ) ≠ 0 := by norm_num
   field_simp
+  push_cast
   ring
 
 /-- Signed unit direction `sᵢ * eᵢ` for `sᵢ = ±1`. -/
@@ -92,20 +94,20 @@ theorem sDir_unit {Q : UnitQuad} {s : Fin 4 → ℝ} (hs : ∀ i, s i ^ 2 = 1) (
     Q.sDir s i * conj (Q.sDir s i)
       = ((s i : ℂ) * (s i : ℂ)) * (Q.dir i * conj (Q.dir i)) := by
         simp [sDir]; ring
-    _ = 1 * 1 := by rw [hsq, Q.unit i]
+    _ = 1 * 1 := by rw [hsq]; simp [dir, Q.unit i]
     _ = 1 := mul_one 1
 
 theorem sDir_ne_zero {Q : UnitQuad} {s : Fin 4 → ℝ} (hs : ∀ i, s i ^ 2 = 1) (i : Fin 4) :
     Q.sDir s i ≠ 0 := by
   intro h
-  have hu := sDir_unit hs i
+  have hu := Q.sDir_unit hs i
   rw [h, zero_mul] at hu
   exact zero_ne_one hu
 
 theorem conj_sDir {Q : UnitQuad} {s : Fin 4 → ℝ} (hs : ∀ i, s i ^ 2 = 1) (i : Fin 4) :
     conj (Q.sDir s i) = (Q.sDir s i)⁻¹ := by
-  have hu := sDir_unit hs i
-  exact (eq_inv_of_mul_eq_one_right (by simpa [mul_comm] using hu)).symm
+  have hu := Q.sDir_unit hs i
+  exact eq_inv_of_mul_eq_one_right (by simpa [mul_comm] using hu)
 
 theorem sDir_ne {Q : UnitQuad} {s : Fin 4 → ℝ} (hs : ∀ i, s i ^ 2 = 1)
     {i j : Fin 4} (hij : i ≠ j) : Q.sDir s i - Q.sDir s j ≠ 0 := by
@@ -178,7 +180,7 @@ theorem steiner16Center_neg (Q : UnitQuad) (s : Fin 4 → ℝ) :
   simp [steiner16Center, sDir_neg, sOff_neg, stein16O_neg_all]
 
 theorem steiner16Z_neg (Q : UnitQuad) (s : Fin 4 → ℝ) :
-    steiner16Z Q (-s) = steiner16Z Q s := by
+    steiner16Z Q (-s) = -steiner16Z Q s := by
   simp [steiner16Z, sDir_neg, sOff_neg, stein16Z_neg_all]
 
 theorem steiner16Radius_neg (Q : UnitQuad) (s : Fin 4 → ℝ) :
@@ -299,9 +301,11 @@ theorem tritangentCenter_mem_steiner16Circle {Q : UnitQuad} {s : Fin 4 → ℝ}
   rw [Metric.mem_sphere, Complex.dist_eq, tritangentCenter_sub_steiner16Center hs m,
     norm_mul, norm_inv]
   have hnorm : ‖Q.sDir s m‖ = 1 := by
-    rw [← sq_eq_one_iff₀ (norm_nonneg _), Complex.sq_norm, ← Complex.mul_conj]
-    have := Q.sDir_unit hs m
-    exact_mod_cast this
+    have hsq : ((‖Q.sDir s m‖ ^ 2 : ℝ) : ℂ) = 1 := by
+      rw [Complex.sq_norm, ← Complex.mul_conj]
+      exact Q.sDir_unit hs m
+    have hsqR : ‖Q.sDir s m‖ ^ 2 = 1 := by exact_mod_cast hsq
+    nlinarith [norm_nonneg (Q.sDir s m)]
   rw [hnorm, inv_one, one_mul]
   rfl
 
@@ -332,13 +336,13 @@ theorem tritangentCenter_on_two_families {Q : UnitQuad} {s : Fin 4 → ℝ}
   have hs' : ∀ i, s' i ^ 2 = 1 := by
     intro i
     by_cases hi : i = m
-    · subst hi; simp [s', hs m]
-    · simp [s', hi, hs i]
+    · subst hi; simp only [s', Function.update_self, neg_sq, hs]
+    · simp only [s', Function.update_of_ne hi, hs]
   refine ⟨tritangentCenter_mem_steiner16Circle hs m, ?_, ?_⟩
   · rw [← tritangentCenter_update_self Q s m (-s m)]
     exact tritangentCenter_mem_steiner16Circle hs' m
   · have hprod : ∏ i : Fin 4, s' i = -(∏ i : Fin 4, s i) := by
-      fin_cases m <;> simp [s', Fin.prod_univ_four] <;> ring
+      fin_cases m <;> simp [s', Fin.prod_univ_four]
     rw [hprod]
     have hsq : (∏ i : Fin 4, s i) ^ 2 = 1 := by
       simp [Fin.prod_univ_four, mul_pow, hs 0, hs 1, hs 2, hs 3]
@@ -354,7 +358,7 @@ theorem conj_steiner16Z {Q : UnitQuad} {s : Fin 4 → ℝ} (hs : ∀ i, s i ^ 2 
   have hconj : conj (steiner16Z Q s) =
       stein16ZConj (Q.sDir s 0) (Q.sDir s 1) (Q.sDir s 2) (Q.sDir s 3)
         (Q.sOff s 0) (Q.sOff s 1) (Q.sOff s 2) (Q.sOff s 3) := by
-    unfold steiner16Z stein16ZConj UnitQuad.sOff
+    unfold steiner16Z stein16Z stein16ZConj UnitQuad.sOff
     simp only [map_mul, map_add, map_div₀, map_sub, Complex.conj_I, Complex.conj_ofReal,
       Q.conj_sDir hs]
     have h2 : conj (2 : ℂ) = 2 := map_ofNat _ 2
@@ -386,16 +390,16 @@ private theorem orth_of_diff_one {Q : UnitQuad} {s : Fin 4 → ℝ}
   have ht : ∀ i, t i ^ 2 = 1 := by
     intro i
     by_cases hi : i = m
-    · subst hi; simp [t, hs m]
-    · simp [t, hi, hs i]
+    · subst hi; simp only [t, Function.update_self, neg_sq, hs]
+    · simp only [t, Function.update_of_ne hi, hs]
   have ht_prod : ∏ i : Fin 4, t i = -1 := by
     have hp : ∏ i : Fin 4, t i = -(∏ i : Fin 4, s i) := by
-      fin_cases m <;> simp [t, Fin.prod_univ_four] <;> ring
+      fin_cases m <;> simp [t, Fin.prod_univ_four]
     rw [hp, hs_prod]
   have hP : tritangentCenter Q t m = tritangentCenter Q s m :=
     tritangentCenter_update_self Q s m (-s m)
-  have hsub_s := tritangentCenter_sub_steiner16Center hs m
-  have hsub_t := tritangentCenter_sub_steiner16Center ht m
+  have hsub_s := tritangentCenter_sub_steiner16Center (Q := Q) hs m
+  have hsub_t := tritangentCenter_sub_steiner16Center (Q := Q) ht m
   rw [hP] at hsub_t
   have htm : Q.sDir t m = -Q.sDir s m := by
     simp [t, UnitQuad.sDir, Function.update_self]
@@ -412,43 +416,49 @@ private theorem orth_of_diff_one {Q : UnitQuad} {s : Fin 4 → ℝ}
   have hnorm_u : ‖-(Q.sDir s m)⁻¹‖ = 1 := by
     rw [norm_neg, norm_inv]
     have : ‖Q.sDir s m‖ = 1 := by
-      rw [← sq_eq_one_iff₀ (norm_nonneg _), Complex.sq_norm, ← Complex.mul_conj]
-      exact_mod_cast Q.sDir_unit hs m
+      have hsq : ((‖Q.sDir s m‖ ^ 2 : ℝ) : ℂ) = 1 := by
+        rw [Complex.sq_norm, ← Complex.mul_conj]
+        exact Q.sDir_unit hs m
+      have hsqR : ‖Q.sDir s m‖ ^ 2 = 1 := by exact_mod_cast hsq
+      nlinarith [norm_nonneg (Q.sDir s m)]
     rw [this, inv_one]
   rw [Complex.dist_eq, hdiff, norm_mul, hnorm_u, one_mul]
-  simp only [steiner16Radius, Complex.sq_norm]
-  rw [← Complex.mul_conj, ← Complex.mul_conj, ← Complex.mul_conj]
-  norm_cast
+  simp only [steiner16Radius]
   have hcalc : (steiner16Z Q s + steiner16Z Q t) * conj (steiner16Z Q s + steiner16Z Q t) =
       steiner16Z Q s * conj (steiner16Z Q s) + steiner16Z Q t * conj (steiner16Z Q t) := by
     rw [map_add]
     linear_combination hperp
-  exact_mod_cast hcalc
+  rw [Complex.mul_conj, Complex.mul_conj, Complex.mul_conj] at hcalc
+  have hcalcR : Complex.normSq (steiner16Z Q s + steiner16Z Q t) =
+      Complex.normSq (steiner16Z Q s) + Complex.normSq (steiner16Z Q t) := by
+    exact_mod_cast hcalc
+  simpa only [Complex.sq_norm] using hcalcR
 
 private theorem diff_one_or_neg_diff_one {s t : Fin 4 → ℝ}
     (hs : ∀ i, s i ^ 2 = 1) (ht : ∀ i, t i ^ 2 = 1)
     (hs_prod : ∏ i : Fin 4, s i = 1) (ht_prod : ∏ i : Fin 4, t i = -1) :
     (∃ m : Fin 4, t = Function.update s m (-s m)) ∨
     (∃ m : Fin 4, -t = Function.update s m (-s m)) := by
-  have hs_pm : ∀ i, s i = 1 ∨ s i = -1 := fun i => sq_eq_one_iff.mp (hs i)
-  have ht_pm : ∀ i, t i = 1 ∨ t i = -1 := fun i => sq_eq_one_iff.mp (ht i)
-  rcases hs_pm 0 with h0 | h0 <;> rcases hs_pm 1 with h1 | h1 <;>
-  rcases hs_pm 2 with h2 | h2 <;> rcases hs_pm 3 with h3 | h3 <;>
-  rcases ht_pm 0 with g0 | g0 <;> rcases ht_pm 1 with g1 | g1 <;>
-  rcases ht_pm 2 with g2 | g2 <;> rcases ht_pm 3 with g3 | g3 <;>
-  simp only [Fin.prod_univ_four, h0, h1, h2, h3, g0, g1, g2, g3] at hs_prod ht_prod <;>
-  try norm_num at hs_prod <;>
-  try norm_num at ht_prod
-  all_goals
-    first
-    | exact Or.inl ⟨0, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
-    | exact Or.inl ⟨1, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
-    | exact Or.inl ⟨2, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
-    | exact Or.inl ⟨3, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
-    | exact Or.inr ⟨0, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
-    | exact Or.inr ⟨1, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
-    | exact Or.inr ⟨2, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
-    | exact Or.inr ⟨3, by ext i; fin_cases i <;> simp [h0, h1, h2, h3, g0, g1, g2, g3]⟩
+  have hp_pm : ∀ i, s i * t i = 1 ∨ s i * t i = -1 := fun i =>
+    sq_eq_one_iff.mp (by rw [mul_pow, hs i, ht i, one_mul])
+  have hp_prod : (s 0 * t 0) * (s 1 * t 1) * (s 2 * t 2) * (s 3 * t 3) = -1 := by
+    simp only [Fin.prod_univ_four] at hs_prod ht_prod
+    linear_combination (t 0 * t 1 * t 2 * t 3) * hs_prod + ht_prod
+  have heq_of_one : ∀ i, s i * t i = 1 → t i = s i := fun i h => by
+    linear_combination s i * h - t i * hs i
+  have heq_of_neg : ∀ i, s i * t i = -1 → t i = -s i := fun i h => by
+    linear_combination s i * h - t i * hs i
+  rcases hp_pm 0 with h0 | h0 <;> rcases hp_pm 1 with h1 | h1 <;>
+  rcases hp_pm 2 with h2 | h2 <;> rcases hp_pm 3 with h3 | h3
+  all_goals try (rw [h0, h1, h2, h3] at hp_prod; norm_num at hp_prod)
+  · exact Or.inl ⟨3, by ext i; fin_cases i <;> simp [heq_of_one 0 h0, heq_of_one 1 h1, heq_of_one 2 h2, heq_of_neg 3 h3]⟩
+  · exact Or.inl ⟨2, by ext i; fin_cases i <;> simp [heq_of_one 0 h0, heq_of_one 1 h1, heq_of_neg 2 h2, heq_of_one 3 h3]⟩
+  · exact Or.inl ⟨1, by ext i; fin_cases i <;> simp [heq_of_one 0 h0, heq_of_neg 1 h1, heq_of_one 2 h2, heq_of_one 3 h3]⟩
+  · exact Or.inr ⟨0, by ext i; fin_cases i <;> simp [heq_of_one 0 h0, heq_of_neg 1 h1, heq_of_neg 2 h2, heq_of_neg 3 h3]⟩
+  · exact Or.inl ⟨0, by ext i; fin_cases i <;> simp [heq_of_neg 0 h0, heq_of_one 1 h1, heq_of_one 2 h2, heq_of_one 3 h3]⟩
+  · exact Or.inr ⟨1, by ext i; fin_cases i <;> simp [heq_of_neg 0 h0, heq_of_one 1 h1, heq_of_neg 2 h2, heq_of_neg 3 h3]⟩
+  · exact Or.inr ⟨2, by ext i; fin_cases i <;> simp [heq_of_neg 0 h0, heq_of_neg 1 h1, heq_of_one 2 h2, heq_of_neg 3 h3]⟩
+  · exact Or.inr ⟨3, by ext i; fin_cases i <;> simp [heq_of_neg 0 h0, heq_of_neg 1 h1, heq_of_neg 2 h2, heq_of_one 3 h3]⟩
 
 /-- **Orthogonality of the two families**: every Steiner 16-point circle in family `𝒜`
 (`∏ s = 1`) is orthogonal to every Steiner 16-point circle in family `ℬ` (`∏ t = -1`). -/
@@ -476,10 +486,10 @@ theorem steiner16_axes_perp {Q : UnitQuad} {s₁ s₂ t₁ t₂ : Fin 4 → ℝ}
     (ht₁_prod : ∏ i : Fin 4, t₁ i = -1) (ht₂_prod : ∏ i : Fin 4, t₂ i = -1) :
     ((steiner16Center Q s₂ - steiner16Center Q s₁) *
       conj (steiner16Center Q t₂ - steiner16Center Q t₁)).re = 0 := by
-  have o11 := steiner16_orthogonal hs₁ ht₁ hs₁_prod ht₁_prod
-  have o12 := steiner16_orthogonal hs₁ ht₂ hs₁_prod ht₂_prod
-  have o21 := steiner16_orthogonal hs₂ ht₁ hs₂_prod ht₁_prod
-  have o22 := steiner16_orthogonal hs₂ ht₂ hs₂_prod ht₂_prod
+  have o11 := steiner16_orthogonal (Q := Q) hs₁ ht₁ hs₁_prod ht₁_prod
+  have o12 := steiner16_orthogonal (Q := Q) hs₁ ht₂ hs₁_prod ht₂_prod
+  have o21 := steiner16_orthogonal (Q := Q) hs₂ ht₁ hs₂_prod ht₁_prod
+  have o22 := steiner16_orthogonal (Q := Q) hs₂ ht₂ hs₂_prod ht₂_prod
   simp only [Complex.dist_eq, Complex.sq_norm] at o11 o12 o21 o22
   have h1 : Complex.normSq (steiner16Center Q s₁ - steiner16Center Q t₁) -
       Complex.normSq (steiner16Center Q s₁ - steiner16Center Q t₂) =
@@ -502,7 +512,8 @@ theorem steiner16_axes_perp {Q : UnitQuad} {s₁ s₂ t₁ t₂ : Fin 4 → ℝ}
       conj (steiner16Center Q t₂ - steiner16Center Q t₁)).re =
       -((steiner16Center Q s₂ * conj (steiner16Center Q t₁ - steiner16Center Q t₂)).re -
         (steiner16Center Q s₁ * conj (steiner16Center Q t₁ - steiner16Center Q t₂)).re) := by
-    simp only [sub_mul, map_sub, Complex.sub_re, Complex.mul_re, Complex.conj_re, Complex.conj_im]
+    simp only [sub_mul, map_sub, Complex.sub_re, Complex.sub_im, Complex.mul_re,
+      Complex.conj_re, Complex.conj_im]
     ring
   rw [hlin, hdiff, neg_zero]
 
@@ -511,8 +522,9 @@ private theorem cr_eq_zero_of_perp {u v w : ℂ} (hw_ne : w ≠ 0)
   have hw : w.re ^ 2 + w.im ^ 2 ≠ 0 := by
     intro h0
     apply hw_ne
-    exact Complex.ext (by nlinarith [sq_nonneg w.re, sq_nonneg w.im])
-      (by nlinarith [sq_nonneg w.re, sq_nonneg w.im])
+    exact Complex.ext
+      (by simp only [Complex.zero_re]; nlinarith [sq_nonneg w.re, sq_nonneg w.im])
+      (by simp only [Complex.zero_im]; nlinarith [sq_nonneg w.re, sq_nonneg w.im])
   simp only [Complex.mul_re, Complex.conj_re, Complex.conj_im] at hu hv
   rw [cr_eq]
   have key : (w.re ^ 2 + w.im ^ 2) * (u.re * v.im - u.im * v.re) = 0 := by
@@ -532,8 +544,8 @@ theorem steiner16_familyA_collinear {Q : UnitQuad} {t₁ t₂ : Fin 4 → ℝ}
     cr (steiner16Center Q s₂ - steiner16Center Q s₁)
       (steiner16Center Q s₃ - steiner16Center Q s₁) = 0 :=
   cr_eq_zero_of_perp hne
-    (steiner16_axes_perp hs₁ hs₂ ht₁ ht₂ hs₁_prod hs₂_prod ht₁_prod ht₂_prod)
-    (steiner16_axes_perp hs₁ hs₃ ht₁ ht₂ hs₁_prod hs₃_prod ht₁_prod ht₂_prod)
+    (steiner16_axes_perp (Q := Q) hs₁ hs₂ ht₁ ht₂ hs₁_prod hs₂_prod ht₁_prod ht₂_prod)
+    (steiner16_axes_perp (Q := Q) hs₁ hs₃ ht₁ ht₂ hs₁_prod hs₃_prod ht₁_prod ht₂_prod)
 
 /-- **Collinearity of centers in family `ℬ`**: if two circles in family `𝒜` have distinct centers,
 then all centers in family `ℬ` lie on one line (the radical axis of family `𝒜`). -/
@@ -549,12 +561,14 @@ theorem steiner16_familyB_collinear {Q : UnitQuad} {s₁ s₂ : Fin 4 → ℝ}
       (steiner16Center Q t₃ - steiner16Center Q t₁) = 0 := by
   have p12 : ((steiner16Center Q t₂ - steiner16Center Q t₁) *
       conj (steiner16Center Q s₂ - steiner16Center Q s₁)).re = 0 := by
-    have h := steiner16_axes_perp hs₁ hs₂ ht₁ ht₂ hs₁_prod hs₂_prod ht₁_prod ht₂_prod
-    simpa [← Complex.conj_re] using h
+    have h := steiner16_axes_perp (Q := Q) hs₁ hs₂ ht₁ ht₂ hs₁_prod hs₂_prod ht₁_prod ht₂_prod
+    rw [← Complex.conj_re] at h
+    simpa [mul_comm] using h
   have p13 : ((steiner16Center Q t₃ - steiner16Center Q t₁) *
       conj (steiner16Center Q s₂ - steiner16Center Q s₁)).re = 0 := by
-    have h := steiner16_axes_perp hs₁ hs₂ ht₁ ht₃ hs₁_prod hs₂_prod ht₁_prod ht₃_prod
-    simpa [← Complex.conj_re] using h
+    have h := steiner16_axes_perp (Q := Q) hs₁ hs₂ ht₁ ht₃ hs₁_prod hs₂_prod ht₁_prod ht₃_prod
+    rw [← Complex.conj_re] at h
+    simpa [mul_comm] using h
   exact cr_eq_zero_of_perp hne p12 p13
 
 end CoaxalAxes
